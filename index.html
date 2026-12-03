@@ -931,9 +931,9 @@ textarea.set-in{resize:vertical;min-height:84px;line-height:1.8}
               label = m[1].trim();
               var bk = label.match(/^(.+?)(大纲|提要|导论|概论)$/);
               var vs = label.match(/^([一-龥]{1,3})[一二三四五六七八九十百]+\d+/);
-              if(bk){ cur = bk[1]; tag = '【' + label + '】'; }
+              if(bk && kb.abbr[bk[1]] && kb.rev[kb.abbr[bk[1]]] === bk[1]){ cur = bk[1]; tag = '【' + label + '】'; }
               else if(vs && kb.rev[vs[1]]){ cur = kb.rev[vs[1]]; tag = '【' + cur + '·' + label + '】'; }
-              else if(/^导读/.test(label)){ tag = '【' + label + '】'; }
+              else if(/^导读/.test(label) || /^第\d+讲/.test(label)){ tag = '【' + label + '】'; }
               else tag = '【' + (cur ? cur + '·' + label : label) + '】';
               buf.push(ln.slice(m[0].length).trim());
             }else buf.push(ln);
@@ -974,6 +974,9 @@ textarea.set-in{resize:vertical;min-height:84px;line-height:1.8}
 
   function kbChunks(q){
     var runs = q.replace(/[^\u4e00-\u9fa5A-Za-z0-9]+/g, ' ').split(/\s+/).filter(function(s){ return s.length >= 2; });
+    var split = [];
+    runs.forEach(function(r){ r.split(/[的了是在和与吗呢吧啊么什怎何请]+/).forEach(function(x){ if(x.length >= 2) split.push(x); }); });
+    runs = split;
     var stop = {'什么':1,'怎么':1,'如何':1,'为什么':1,'请问':1,'告诉我':1,'解释':1,'一下':1,'意思':1,'可以':1,'哪些':1,'怎样':1,'介绍':1,'关于':1,'我们':1,'你们':1,'他们':1,'自己':1,'知道':1,'看看':1,'帮我':1,'给我':1,'讲讲':1,'说说':1,'查考':1,'查找':1,'请问你':1};
     var terms = {};
     runs.forEach(function(r){
@@ -985,6 +988,10 @@ textarea.set-in{resize:vertical;min-height:84px;line-height:1.8}
     });
     var keys = Object.keys(terms);
     if(!keys.length || !kb.chunks.length) return [];
+    var srcBoost = {};
+    KB_FILES.forEach(function(f){ if(q.indexOf(f.name) >= 0) srcBoost[f.name] = 1.4; });
+    if(q.indexOf('鲍森') >= 0) srcBoost['大卫鲍森新旧约纵览'] = 1.4;
+    if(q.indexOf('文摘') >= 0) srcBoost['基督徒文摘解经系列'] = 1.4;
     var N = kb.chunks.length, df = {};
     keys.forEach(function(k){ df[k] = 0; });
     kb.chunks.forEach(function(c){
@@ -994,6 +1001,7 @@ textarea.set-in{resize:vertical;min-height:84px;line-height:1.8}
     kb.chunks.forEach(function(c){
       var s = 0;
       keys.forEach(function(k){
+        if(c.tag && c.tag.indexOf(k) >= 0) s += terms[k] * 1.2;
         if(!df[k]) return;
         var first = c.t.indexOf(k);
         if(first < 0) return;
@@ -1001,6 +1009,7 @@ textarea.set-in{resize:vertical;min-height:84px;line-height:1.8}
         while(n < 3 && (p = c.t.indexOf(k, p + k.length)) >= 0) n++;
         s += terms[k] * Math.log(1 + N / df[k]) * (1 + 0.3 * (n - 1));
       });
+      if(srcBoost[c.src]) s *= srcBoost[c.src];
       if(s > 0) scored.push({c: c, s: s});
     });
     scored.sort(function(a, b){ return b.s - a.s; });
