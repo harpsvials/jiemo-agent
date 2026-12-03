@@ -50,6 +50,9 @@ launchctl setenv OLLAMA_HOST "0.0.0.0"
 index.html                          智能体页面（单文件，自包含头像）
 data/CKJV中文英王钦定本_全文.txt      中文英王钦定本圣经全文（66卷1189章31102节，纯中文，带节引用）
 data/ckjv原始数据.js                 CKJV 原始数据（含与和合本差异处的英文对照标注）
+data/旧约圣经背景注释_全文.txt        《旧约圣经背景注释》提取文本（1170页，带页码溯源标记）
+data/新约圣经背景注释_全文.txt        《新约圣经背景注释》提取文本（405页，双栏按阅读顺序重排）
+data/使徒教父著作_全文.txt            《使徒教父著作》提取文本（369页）
 scripts/parse_ckjv.py               从原始数据生成纯中文全文的脚本
 scripts/extract_commentary.py       PDF 书籍按阅读顺序提取文本的工具（单栏/双栏自适应）
 ```
@@ -57,7 +60,7 @@ scripts/extract_commentary.py       PDF 书籍按阅读顺序提取文本的工�
 ## 数据说明
 
 - CKJV（Chinese King James Version，中文英王钦定本）经文数据来自 [ckjv.asia](https://www.ckjv.asia/ckjv_god_sc/database.html)，已按其页面显示逻辑去除英文对照括注，按书卷章节整理。
-- 本仓库**不包含**《旧约圣经背景注释》《新约圣经背景注释》《使徒教父著作》等版权出版物；`scripts/extract_commentary.py` 仅为通用 PDF 文本提取工具，可对你自己合法持有的书籍使用。
+- 《旧约圣经背景注释》《新约圣经背景注释》《使徒教父著作》的提取文本来自仓库所有者合法持有的电子书，仅供个人学习研究；版权归原作者与出版方所有，请勿用于商业传播。如权利方提出异议，将立即移除相关文件。
 
 ## 技术说明
 
