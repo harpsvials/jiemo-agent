@@ -476,7 +476,7 @@ textarea.set-in{resize:vertical;min-height:84px;line-height:1.8}
           <div class="sec-title">你问过的话，留在你手里</div>
           <p>每一句问答都只保存在这台设备上，按日期归档，随时可以一条一条删掉，也可以一次清空。没有账号，记录不会上传、也不会同步到别的设备。</p>
 
-          <div class="ver">版本 1.2.0 · 本地知识库版</div>
+          <div class="ver">版本 1.3.0 · 本地知识库版</div>
         </div>
       </div>
     </section>
@@ -852,22 +852,24 @@ textarea.set-in{resize:vertical;min-height:84px;line-height:1.8}
     {name: 'CKJV中文英王钦定本', url: 'data/CKJV中文英王钦定本_全文.txt', type: 'bible'},
     {name: '旧约圣经背景注释', url: 'data/旧约圣经背景注释_全文.txt', type: 'book'},
     {name: '新约圣经背景注释', url: 'data/新约圣经背景注释_全文.txt', type: 'book'},
-    {name: '使徒教父著作', url: 'data/使徒教父著作_全文.txt', type: 'book'}
+    {name: '使徒教父著作', url: 'data/使徒教父著作_全文.txt', type: 'book'},
+    {name: '基督徒文摘解经系列', url: 'data/基督徒文摘解经系列_全文.txt', type: 'marks'},
+    {name: '大卫鲍森新旧约纵览', url: 'data/大卫鲍森新旧约纵览全集_全文.txt', type: 'marks'}
   ];
-  var kb = {state: 'idle', promise: null, verses: {}, names: [], abbr: {}, chunks: []};
+  var kb = {state: 'idle', promise: null, verses: {}, names: [], abbr: {}, rev: {}, chunks: []};
 
   function paintKbNote(){
     var el = $('kbNote'); if(!el) return;
     if(location.protocol === 'file:'){
       el.textContent = '知识库需通过 http 网址打开页面才可用（如 http://192.168.78.102:8080/ 或 http://ai.lightyearstory.date:8080/）；直接双击打开本地文件时无法加载资料。';
     }else if(kb.state === 'ready'){
-      el.textContent = '✓ 知识库已加载：' + kb.names.length / 2 + ' 卷圣经 + 3 本注释书，共 ' + kb.chunks.length + ' 个资料片段。';
+      el.textContent = '✓ 知识库已加载：66 卷圣经 + 5 份解经资料，共 ' + kb.chunks.length + ' 个资料片段。';
     }else if(kb.state === 'loading'){
       el.textContent = '知识库加载中…（首次提问时自动加载）';
     }else if(kb.state === 'error'){
       el.textContent = '✗ 知识库加载失败：请确认页面与 data/ 资料在同一网址下（8080 服务或 GitHub 仓库）。';
     }else{
-      el.textContent = '开启后，提问时自动检索 CKJV 经文与三本背景注释 / 解经资料，把相关片段交给模型参考。首次提问需加载约 10MB 资料。';
+      el.textContent = '开启后，提问时自动检索 CKJV 经文与五份解经资料（新旧约背景注释、使徒教父著作、基督徒文摘解经系列、大卫鲍森新旧约纵览），把相关片段交给模型参考。首次提问需加载约 18MB 资料。';
     }
   }
 
@@ -886,11 +888,11 @@ textarea.set-in{resize:vertical;min-height:84px;line-height:1.8}
         if(item.f.type === 'bible'){
           item.t.split('\n').forEach(function(ln){
             var m = ln.match(/^====\s*(.+?)（(.+?)）\s*====/);
-            if(m){ names.push(m[1], m[2]); kb.abbr[m[1]] = m[2]; kb.abbr[m[2]] = m[2]; return; }
+            if(m){ names.push(m[1], m[2]); kb.abbr[m[1]] = m[2]; kb.abbr[m[2]] = m[2]; kb.rev[m[2]] = m[1]; return; }
             var v = ln.match(/^([^\s\d:：]{1,3})(\d+)[:：](\d+)\s+(.+)$/);
             if(v) kb.verses[v[1] + v[2] + ':' + v[3]] = {b: v[1], c: +v[2], v: +v[3], t: v[4]};
           });
-        }else{
+        }else if(item.f.type === 'book'){
           var parts = item.t.split(/【PDF第(\d+)页】/);
           for(var i = 1; i < parts.length; i += 2){
             var page = parts[i], body = (parts[i + 1] || '').trim();
@@ -901,10 +903,42 @@ textarea.set-in{resize:vertical;min-height:84px;line-height:1.8}
                 var cut = Math.max(piece.lastIndexOf('。'), piece.lastIndexOf('\n'), piece.lastIndexOf('；'));
                 if(cut > 200) piece = body.slice(0, cut + 1);
               }
-              kb.chunks.push({src: item.f.name, page: page, t: piece});
+              kb.chunks.push({src: item.f.name, tag: '【PDF第' + page + '页】', t: piece});
               body = body.slice(piece.length).trim();
             }
           }
+        }else if(item.f.type === 'marks'){
+          var cur = '', label = null, tag = '', buf = [];
+          var flush = function(){
+            if(label === null) return;
+            var body = buf.join('\n').trim(); buf = [];
+            label = null;
+            if(body.length < 30) return;
+            while(body.length){
+              var piece = body.slice(0, 650);
+              if(body.length > 650){
+                var cut = Math.max(piece.lastIndexOf('。'), piece.lastIndexOf('\n'), piece.lastIndexOf('；'));
+                if(cut > 200) piece = body.slice(0, cut + 1);
+              }
+              kb.chunks.push({src: item.f.name, tag: tag, t: piece});
+              body = body.slice(piece.length).trim();
+            }
+          };
+          item.t.split('\n').forEach(function(ln){
+            var m = ln.match(/^【([^】]+)】/);
+            if(m){
+              flush();
+              label = m[1].trim();
+              var bk = label.match(/^(.+?)(大纲|提要|导论|概论)$/);
+              var vs = label.match(/^([一-龥]{1,3})[一二三四五六七八九十百]+\d+/);
+              if(bk){ cur = bk[1]; tag = '【' + label + '】'; }
+              else if(vs && kb.rev[vs[1]]){ cur = kb.rev[vs[1]]; tag = '【' + cur + '·' + label + '】'; }
+              else if(/^导读/.test(label)){ tag = '【' + label + '】'; }
+              else tag = '【' + (cur ? cur + '·' + label : label) + '】';
+              buf.push(ln.slice(m[0].length).trim());
+            }else buf.push(ln);
+          });
+          flush();
         }
       });
       names.sort(function(a, b){ return b.length - a.length; });
@@ -983,7 +1017,7 @@ textarea.set-in{resize:vertical;min-height:84px;line-height:1.8}
   function kbSearch(q){
     var verses = kbVerses(q), chunks = kbChunks(q), parts = [];
     if(verses.length) parts.push('《CKJV中文英王钦定本》经文：\n' + verses.join('\n'));
-    chunks.forEach(function(c){ parts.push('《' + c.src + '》【PDF第' + c.page + '页】：\n' + c.t); });
+    chunks.forEach(function(c){ parts.push('《' + c.src + '》' + c.tag + '：\n' + c.t); });
     return parts.join('\n\n');
   }
 
